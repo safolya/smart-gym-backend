@@ -1,0 +1,194 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Exercise {
+  id         String       @id @default(uuid())
+  name       String
+  gymId      String
+  createdAt  DateTime     @default(now())
+  Gym        Gym          @relation(fields: [gymId], references: [id])
+  WorkoutLog WorkoutLog[]
+
+  @@unique([gymId, name])
+  @@index([gymId])
+}
+
+model Gym {
+  id           String         @id @default(uuid())
+  name         String
+  location     String
+  ownerId      String
+  createdAt    DateTime       @default(now())
+  Exercise     Exercise[]
+  User         User           @relation(fields: [ownerId], references: [id])
+  Membership   Membership[]
+  Notification Notification[]
+  Plan         Plan[]
+  ProgressLog  ProgressLog[]
+  Subscription Subscription[]
+  Workout      Workout[]
+}
+
+model Membership {
+  id     String  @id @default(uuid())
+  userId String
+  gymId  String
+  role   GymRole
+  Gym    Gym     @relation(fields: [gymId], references: [id])
+  User   User    @relation(fields: [userId], references: [id])
+
+  @@unique([userId, gymId])
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  gymId     String?
+  title     String
+  message   String
+  type      NotificationType
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  Gym       Gym?             @relation(fields: [gymId], references: [id])
+  User      User             @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+}
+
+model Plan {
+  id           String         @id @default(uuid())
+  name         String
+  gymId        String
+  price        Float
+  duration     Int
+  createdAt    DateTime       @default(now())
+  Gym          Gym            @relation(fields: [gymId], references: [id])
+  Subscription Subscription[]
+
+  @@unique([gymId, name])
+  @@index([gymId])
+}
+
+model Profile {
+  id     String  @id @default(uuid())
+  userId String  @unique
+  name   String
+  age    Int?
+  gender String?
+  User   User    @relation(fields: [userId], references: [id])
+}
+
+model ProgressLog {
+  id            String          @id @default(uuid())
+  userId        String
+  gymId         String
+  weight        Float
+  bodyFat       Float
+  notes         String?
+  createdAt     DateTime        @default(now())
+  Gym           Gym             @relation(fields: [gymId], references: [id])
+  User          User            @relation(fields: [userId], references: [id])
+  ProgressPhoto ProgressPhoto[]
+
+  @@index([userId, gymId, createdAt])
+}
+
+model ProgressPhoto {
+  id          String      @id @default(uuid())
+  progressId  String
+  url         String
+  createdAt   DateTime    @default(now())
+  publicId    String?
+  ProgressLog ProgressLog @relation(fields: [progressId], references: [id])
+}
+
+model Subscription {
+  id        String    @id @default(uuid())
+  planId    String
+  gymId     String
+  userId    String
+  status    SubStatus
+  createdAt DateTime  @default(now())
+  startDate DateTime
+  endDate   DateTime
+  Gym       Gym       @relation(fields: [gymId], references: [id])
+  Plan      Plan      @relation(fields: [planId], references: [id])
+  User      User      @relation(fields: [userId], references: [id])
+
+  // Only one ACTIVE subscription per user in each gym.
+  @@unique([userId, gymId], where: raw("status = 'ACTIVE'"), map: "Subscription_one_active_per_user_gym")
+  
+  @@index([userId, gymId, status])
+}
+
+model User {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  password     String
+  role         Role           @default(USER)
+  createdAt    DateTime       @default(now())
+  Gym          Gym[]
+  Membership   Membership[]
+  Notification Notification[]
+  Profile      Profile?
+  ProgressLog  ProgressLog[]
+  Subscription Subscription[]
+  Workout      Workout[]
+}
+
+model Workout {
+  id         String       @id @default(uuid())
+  userId     String
+  gymId      String
+  createdAt  DateTime     @default(now())
+  Gym        Gym          @relation(fields: [gymId], references: [id])
+  User       User         @relation(fields: [userId], references: [id])
+  WorkoutLog WorkoutLog[]
+
+  @@index([userId, gymId, createdAt])
+}
+
+model WorkoutLog {
+  id         String   @id @default(uuid())
+  workoutId  String
+  exerciseId String
+  sets       Int
+  reps       Int
+  weight     Float
+  createdAt  DateTime @default(now())
+  Exercise   Exercise @relation(fields: [exerciseId], references: [id])
+  Workout    Workout  @relation(fields: [workoutId], references: [id])
+}
+
+enum GymRole {
+  MEMBER
+  OWNER
+  TRAINER
+}
+
+enum NotificationType {
+  SUBSCRIPTION
+  PAYMENT
+  WORKOUT
+  CHALLENGE
+  SYSTEM
+}
+
+enum Role {
+  USER
+  OWNER
+  TRAINER
+  ADMIN
+}
+
+enum SubStatus {
+  ACTIVE
+  EXPIRE
+  CANCELLED
+}
