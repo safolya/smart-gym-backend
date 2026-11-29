@@ -47,16 +47,17 @@ model Membership {
 }
 
 model Notification {
-  id        String           @id @default(uuid())
-  userId    String
-  gymId     String?
-  title     String
-  message   String
-  type      NotificationType
-  isRead    Boolean          @default(false)
-  createdAt DateTime         @default(now())
-  Gym       Gym?             @relation(fields: [gymId], references: [id])
-  User      User             @relation(fields: [userId], references: [id])
+  id             String           @id @default(uuid())
+  userId         String
+  gymId          String?
+  title          String
+  message        String
+  idempotencyKey String?          @unique
+  type           NotificationType
+  isRead         Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+  Gym            Gym?             @relation(fields: [gymId], references: [id])
+  User           User             @relation(fields: [userId], references: [id])
 
   @@index([userId, createdAt])
 }
@@ -123,7 +124,6 @@ model Subscription {
 
   // Only one ACTIVE subscription per user in each gym.
   @@unique([userId, gymId], where: raw("status = 'ACTIVE'"), map: "Subscription_one_active_per_user_gym")
-  
   @@index([userId, gymId, status])
 }
 

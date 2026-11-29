@@ -1,5 +1,6 @@
 const aiService=require("../services/ai.service")
-exports.getInsights=async(req,res)=>{
+
+exports.getInsights=async(req,res,next)=>{
     try {
         const{gymId}=req.params;
         const userId=req.user.id;
@@ -7,6 +8,6 @@ exports.getInsights=async(req,res)=>{
         res.json(data);
 
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        next(error);
     }
 }

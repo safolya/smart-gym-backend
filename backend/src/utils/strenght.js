@@ -2,11 +2,11 @@
 exports.analyzeStrength=(workout)=>{
   let totalWeight = 0;
 
-  workout.forEach(w =>
-    w.logs.forEach(l => {
-      totalWeight += l.weight;
-    })
-  );
+   workout.forEach((w) =>
+        w.WorkoutLog.forEach((log) => {
+            totalWeight += log.weight;
+        })
+    );
 
   if (totalWeight < 500) {
     return {

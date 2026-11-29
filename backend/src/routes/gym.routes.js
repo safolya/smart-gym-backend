@@ -12,101 +12,904 @@ const progressController=require("../controller/progress.controller")
 const aiController=require("../controller/ai.controller")  
 const notificationController=require("../controller/notification.controller")
 
-/**
- * @route POST /api/gym/ - Create a new gym (Owner only)
- * @description Creates a new gym with the provided details. The user creating the gym will be assigned the role of "OWNER".
- * @access Private (Requires authentication)
- */
-router.post("/",authMiddleware,gymController.createGym);
+
+const validate = require("../middleware/validate.middleware");
+const validateGymId = require("../middleware/validateGymId");
+
+const {
+    createGymSchema,
+    joinGymSchema,
+} = require("../validation/gym.validation");
+
+const {
+    createPlanSchema,
+} = require("../validation/plan.validation");
+
+const {
+    createSubscriptionSchema,
+} = require("../validation/subscription.validation");
+
+const {
+    createWorkoutSchema,
+} = require("../validation/workout.validation");
+
+const {
+    addProgressSchema,
+    getProgressSchema,
+    weightTrendSchema,
+} = require("../validation/progress.validation");
 
 /**
- * @route POST /api/gym/:gymId/join - Join a gym (Member only)
- * @description Allows a user to join a gym as a member. The user will be assigned the role of "MEMBER" in the gym.
- * @access Private (Requires authentication)
+ * @openapi
+ * /api/gym/:
+ *   post:
+ *     tags:
+ *       - Gym
+ *     summary: Create a new gym
+ *     description: Creates a new gym and assigns the authenticated user as the gym owner.
+ *     security:
+ *       - cookieAuth: []
+ *
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/CreateGymRequest'
+ *
+ *     responses:
+ *       201:
+ *         description: Gym created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Gym Created Successfully
+ *                 data:
+ *                   $ref: '#/components/schemas/GymResponse'
+ *
+ *       400:
+ *         description: Invalid gym data
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       401:
+ *         description: Authentication required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
-router.post("/:gymId/join",authMiddleware,gymController.joinGym);
+router.post("/",authMiddleware, validate(createGymSchema), gymController.createGym);
+
 
 /**
- * @route POST /api/gym/:gymId/plans - Create a new plan (Owner only)
- * @description Creates a new plan for the specified gym. Only users with the "OWNER" role can create plans.
- * @access Private (Requires authentication)
+ * @openapi
+ * /api/gym/{gymId}/join:
+ *   post:
+ *     tags:
+ *       - Gym
+ *     summary: Join a gym
+ *     description: Allows the authenticated user to join the specified gym as a MEMBER.
+ *     security:
+ *       - cookieAuth: []
+ *
+ *     parameters:
+ *       - in: path
+ *         name: gymId
+ *         required: true
+ *         description: ID of the gym to join
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 550e8400-e29b-41d4-a716-446655440000
+ *
+ *     responses:
+ *       201:
+ *         description: User successfully joined the gym
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Memeber added Successfully
+ *                 data:
+ *                   $ref: '#/components/schemas/MembershipResponse'
+ *
+ *       400:
+ *         description: Invalid gym ID or request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       401:
+ *         description: Authentication required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       404:
+ *         description: Gym not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
-router.post("/:gymId/plans",authMiddleware,gymMiddleware,roleMiddleware("OWNER"),planController.createPlan)
+router.post("/:gymId/join",authMiddleware,validateGymId, validate(joinGymSchema), gymController.joinGym);
 
 /**
- * @route POST /api/gym/:gymId/subscribe/:planId - Subscribe to a plan (Member only)
- * @description Allows a user to subscribe to a plan. Only users with the "MEMBER" role can subscribe.
- * @access Private (Requires authentication)
+ * @openapi
+ * /api/gym/{gymId}/plans:
+ *   post:
+ *     tags:
+ *       - Gym
+ *     summary: Create a gym membership plan
+ *     description: Creates a new membership plan for a gym. Only the gym OWNER can create plans.
+ *     security:
+ *       - cookieAuth: []
+ *
+ *     parameters:
+ *       - in: path
+ *         name: gymId
+ *         required: true
+ *         description: ID of the gym
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 550e8400-e29b-41d4-a716-446655440000
+ *
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/CreatePlanRequest'
+ *
+ *     responses:
+ *       201:
+ *         description: Plan created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Plan Created Succesfully
+ *                 plan:
+ *                   $ref: '#/components/schemas/PlanResponse'
+ *
+ *       400:
+ *         description: Invalid plan data
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       401:
+ *         description: Authentication required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       403:
+ *         description: User is not a gym member or does not have OWNER role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       409:
+ *         description: Plan conflicts with an existing resource
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
-router.post("/:gymId/subscribe/:planId",authMiddleware,subscriptionController.subscription)
+router.post("/:gymId/plans",authMiddleware, validateGymId, gymMiddleware,roleMiddleware("OWNER"), validate(createPlanSchema),planController.createPlan)
 
 /**
- * @route POST /api/gym/:gymId/exercise - Add a new exercise (Owner and Trainer only)
- * @description Adds a new exercise to the specified gym. Only users with the "OWNER" or "TRAINER" role can add exercises.
- * @access Private (Requires authentication)
+ * @openapi
+ * /api/gym/{gymId}/subscribe/{planId}:
+ *   post:
+ *     tags:
+ *       - Gym
+ *     summary: Subscribe to a gym plan
+ *     description: Creates an active subscription for the authenticated user. A gym membership is created automatically if the user is not already a member.
+ *     security:
+ *       - cookieAuth: []
+ *
+ *     parameters:
+ *       - in: path
+ *         name: gymId
+ *         required: true
+ *         description: ID of the gym
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 550e8400-e29b-41d4-a716-446655440000
+ *
+ *       - in: path
+ *         name: planId
+ *         required: true
+ *         description: ID of the membership plan
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 9f2c1d4e-6a73-4b85-b921-123456789abc
+ *
+ *     responses:
+ *       201:
+ *         description: Subscription created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/SubscriptionResponse'
+ *
+ *       400:
+ *         description: Invalid plan for the specified gym
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       401:
+ *         description: Authentication required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       404:
+ *         description: Plan not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       409:
+ *         description: User already has an active subscription
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
-
-router.post("/exercise/:gymId",authMiddleware,gymMiddleware,roleMiddleware("OWNER","TRAINER"),exerciseController.exercise)
+router.post("/:gymId/subscribe/:planId",authMiddleware, validateGymId, validate(createSubscriptionSchema), subscriptionController.subscription);
 
 /**
- * @route POST /api/gym/:gymId/workout - Create a new workout (Owner, Trainer, and Member)
- * @description Creates a new workout for the specified gym. Only users with the "OWNER", "TRAINER", or "MEMBER" role can create workouts.
- * @access Private (Requires authentication)
+ * @openapi
+ * /api/gym/exercise/{gymId}:
+ *   post:
+ *     tags:
+ *       - Gym
+ *     summary: Create an exercise
+ *     description: Creates a new exercise for the specified gym. Only gym owners and trainers can create exercises.
+ *     security:
+ *       - cookieAuth: []
+ *
+ *     parameters:
+ *       - in: path
+ *         name: gymId
+ *         required: true
+ *         description: ID of the gym
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 550e8400-e29b-41d4-a716-446655440000
+ *
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/ExerciseRequest'
+ *
+ *     responses:
+ *       201:
+ *         description: Exercise created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Exercise Created Successfully
+ *                 data:
+ *                   $ref: '#/components/schemas/ExerciseResponse'
+ *
+ *       400:
+ *         description: Invalid request
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       401:
+ *         description: Authentication required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       403:
+ *         description: User is not a member of the gym or does not have permission
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       501:
+ *         description: Something went wrong while creating the exercise
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 
-router.post("/:gymId/workout",authMiddleware,gymMiddleware,roleMiddleware("OWNER","TRAINER","MEMBER"),workoutController.createWorkout)
+router.post("/exercise/:gymId",authMiddleware, validateGymId, gymMiddleware,roleMiddleware("OWNER","TRAINER"),exerciseController.exercise)
 
 /**
- * @route GET /api/gym/:gymId/workourts - Get all workouts for a gym (Owner, Trainer, and Member)
- * @description Gets all workouts for the specified gym. Only users with the "OWNER", "TRAINER", or "MEMBER" role can view workouts.
- * @access Private (Requires authentication)
+ * @openapi
+ * /api/gym/{gymId}/workout:
+ *   post:
+ *     tags:
+ *       - Gym
+ *     summary: Create a workout
+ *     description: Creates a workout with one or more exercise logs for the authenticated user.
+ *     security:
+ *       - cookieAuth: []
+ *
+ *     parameters:
+ *       - in: path
+ *         name: gymId
+ *         required: true
+ *         description: ID of the gym
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 550e8400-e29b-41d4-a716-446655440000
+ *
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/CreateWorkoutRequest'
+ *
+ *     responses:
+ *       201:
+ *         description: Workout created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Successfull creating workout
+ *                 data:
+ *                   $ref: '#/components/schemas/WorkoutResponse'
+ *
+ *       400:
+ *         description: Invalid workout data
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       401:
+ *         description: Authentication required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       403:
+ *         description: User is not a member of the gym or does not have the required role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 
-router.get("/:gymId/workourts",authMiddleware,gymMiddleware,roleMiddleware("OWNER","TRAINER","MEMBER"),workoutController.getWorkouts)
+router.post("/:gymId/workout",authMiddleware, validateGymId, gymMiddleware,roleMiddleware("OWNER","TRAINER","MEMBER"), validate(createWorkoutSchema), workoutController.createWorkout)
 
 /**
- * @route POST /api/gym/:gymId/progress - Add progress for a user (Owner, Trainer, and Member)
- * @description Adds progress for a user in the specified gym. Only users with the "OWNER", "TRAINER", or "MEMBER" role can add progress.
- * @access Private (Requires authentication)
+ * @openapi
+ * /api/gym/{gymId}/workouts:
+ *   get:
+ *     tags:
+ *       - Gym
+ *     summary: Get workouts
+ *     description: Retrieves all workouts belonging to the authenticated user in the specified gym.
+ *     security:
+ *       - cookieAuth: []
+ *
+ *     parameters:
+ *       - in: path
+ *         name: gymId
+ *         required: true
+ *         description: ID of the gym
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 550e8400-e29b-41d4-a716-446655440000
+ *
+ *     responses:
+ *       200:
+ *         description: Workouts fetched successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Wokouts Fetch done
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/WorkoutResponse'
+ *
+ *       400:
+ *         description: Invalid request or gym ID
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       401:
+ *         description: Authentication required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       403:
+ *         description: User is not a member of the gym or does not have the required role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 
-router.post("/:gymId/progress",authMiddleware,gymMiddleware,upload.single("image"),roleMiddleware("OWNER","TRAINER","MEMBER"),progressController.addProgress)
+router.get("/:gymId/workouts",authMiddleware, validateGymId, gymMiddleware,roleMiddleware("OWNER","TRAINER","MEMBER"),workoutController.getWorkouts)
 
 /**
- * @route GET /api/gym/:gymId/getProgress - Get progress for a user (Owner, Trainer, and Member)
- * @description Gets progress for a user in the specified gym. Only users with the "OWNER", "TRAINER", or "MEMBER" role can view progress.
- * @access Private (Requires authentication)
+ * @openapi
+ * /api/gym/{gymId}/progress:
+ *   post:
+ *     tags:
+ *       - Gym
+ *     summary: Add progress
+ *     description: Adds a progress record for the authenticated user in the specified gym. An optional progress image can also be uploaded.
+ *     security:
+ *       - cookieAuth: []
+ *
+ *     parameters:
+ *       - in: path
+ *         name: gymId
+ *         required: true
+ *         description: ID of the gym
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 550e8400-e29b-41d4-a716-446655440000
+ *
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             $ref: '#/components/schemas/ProgressRequest'
+ *
+ *     responses:
+ *       200:
+ *         description: Progress added successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Succesfull
+ *                 data:
+ *                   $ref: '#/components/schemas/ProgressResponse'
+ *
+ *       400:
+ *         description: Invalid progress data or invalid uploaded file
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       401:
+ *         description: Authentication required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       403:
+ *         description: User is not a member of the gym or does not have the required role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 
-router.get("/:gymId/getProgress",authMiddleware,gymMiddleware,roleMiddleware("OWNER","TRAINER","MEMBER"),progressController.getProgress);
+router.post("/:gymId/progress",authMiddleware, validateGymId, gymMiddleware,upload.single("image"),roleMiddleware("OWNER","TRAINER","MEMBER"), validate(addProgressSchema), progressController.addProgress)
 
 /**
- * @route GET /api/gym/:gymId/weightTrend - Get weight trend for a user (Owner, Trainer, and Member)
- * @description Gets the weight trend for a user in the specified gym. Only users with the "OWNER", "TRAINER", or "MEMBER" role can view the weight trend.
- * @access Private (Requires authentication)
+ * @openapi
+ * /api/gym/{gymId}/getProgress:
+ *   get:
+ *     tags:
+ *       - Gym
+ *     summary: Get progress history
+ *     description: Returns all progress records of the authenticated user for the specified gym.
+ *     security:
+ *       - cookieAuth: []
+ *
+ *     parameters:
+ *       - in: path
+ *         name: gymId
+ *         required: true
+ *         description: ID of the gym
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 550e8400-e29b-41d4-a716-446655440000
+ *
+ *     responses:
+ *       200:
+ *         description: Progress history fetched successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Succesfull
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/ProgressResponse'
+ *
+ *       401:
+ *         description: Authentication required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       403:
+ *         description: User is not a member of the gym or does not have the required role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       404:
+ *         description: Gym not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 
-router.get("/:gymId/weightTrend",authMiddleware,gymMiddleware,roleMiddleware("OWNER","TRAINER","MEMBER"),progressController.getWeightTrend);
+router.get("/:gymId/getProgress",authMiddleware, validateGymId, gymMiddleware,roleMiddleware("OWNER","TRAINER","MEMBER"),validate(getProgressSchema),progressController.getProgress);
 
 /**
- * @route GET /api/gym/:gymId/insights - Get insights for a gym (Owner, Trainer, and Member)
- * @description Gets insights for the specified gym. Only users with the "OWNER", "TRAINER", or "MEMBER" role can view insights.
- * @access Private (Requires authentication)
+ * @openapi
+ * /api/gym/{gymId}/weightTrend:
+ *   get:
+ *     tags:
+ *       - Gym
+ *     summary: Get weight trend
+ *     description: Returns the authenticated user's weight history for the specified gym in chronological order.
+ *     security:
+ *       - cookieAuth: []
+ *
+ *     parameters:
+ *       - in: path
+ *         name: gymId
+ *         required: true
+ *         description: ID of the gym
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 550e8400-e29b-41d4-a716-446655440000
+ *
+ *     responses:
+ *       200:
+ *         description: Weight trend fetched successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Succesfull
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       date:
+ *                         type: string
+ *                         format: date-time
+ *                         example: 2026-10-01T10:00:00.000Z
+ *                       weight:
+ *                         type: number
+ *                         example: 78
+ *
+ *       401:
+ *         description: Authentication required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       403:
+ *         description: User is not a member of the gym or does not have the required role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       404:
+ *         description: Gym not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 
-router.get("/:gymId/insights",authMiddleware,gymMiddleware,roleMiddleware("OWNER","TRAINER","MEMBER"),aiController.getInsights);
+router.get("/:gymId/weightTrend",authMiddleware, validateGymId, gymMiddleware,roleMiddleware("OWNER","TRAINER","MEMBER"),validate(weightTrendSchema),progressController.getWeightTrend);
 
 /**
- * @route GET /api/gym/notifications - Get notifications for the authenticated user
- * @description Gets all notifications for the authenticated user. Only authenticated users can access their notifications.
- * @access Private (Requires authentication)
+ * @openapi
+ * /api/gym/{gymId}/insights:
+ *   get:
+ *     tags:
+ *       - Gym
+ *     summary: Get AI fitness insights
+ *     description: Generates rule-based and AI-based fitness insights and recommendations for the authenticated user.
+ *     security:
+ *       - cookieAuth: []
+ *
+ *     parameters:
+ *       - in: path
+ *         name: gymId
+ *         required: true
+ *         description: ID of the gym
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 550e8400-e29b-41d4-a716-446655440000
+ *
+ *     responses:
+ *       200:
+ *         description: Fitness insights generated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 ruleData:
+ *                   type: object
+ *                   properties:
+ *                     insights:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                       example:
+ *                         - Weight is decreasing consistently
+ *                         - Workout consistency can be improved
+ *                     recommendations:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                       example:
+ *                         - Continue your current diet
+ *                         - Try to maintain a regular workout schedule
+ *
+ *                 aiInsights:
+ *                   type: object
+ *                   properties:
+ *                     insights:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           type:
+ *                             type: string
+ *                             example: strength
+ *                           message:
+ *                             type: string
+ *                             example: Your strength has improved over the last few workouts.
+ *                           severity:
+ *                             type: string
+ *                             example: medium
+ *                           source:
+ *                             type: string
+ *                             example: ai
+ *
+ *                     recommendations:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           action:
+ *                             type: string
+ *                             example: increase_training_volume
+ *                           message:
+ *                             type: string
+ *                             example: Consider gradually increasing your training volume.
+ *                           source:
+ *                             type: string
+ *                             example: ai
+ *
+ *       401:
+ *         description: Authentication required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       403:
+ *         description: User is not a member of the gym or does not have the required role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       500:
+ *         description: Failed to generate AI insights
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: Failed to generate insights
  */
+
+router.get("/:gymId/insights",authMiddleware, validateGymId, gymMiddleware,roleMiddleware("OWNER","TRAINER","MEMBER"),aiController.getInsights);
+
+/**
+ * @openapi
+ * /api/gym/notifications:
+ *   get:
+ *     tags:
+ *       - Notifications
+ *     summary: Get notifications
+ *     description: Returns all notifications belonging to the authenticated user, ordered from newest to oldest.
+ *     security:
+ *       - cookieAuth: []
+ *
+ *     responses:
+ *       200:
+ *         description: Notifications fetched successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   id:
+ *                     type: string
+ *                     format: uuid
+ *                     example: 550e8400-e29b-41d4-a716-446655440000
+ *                   userId:
+ *                     type: string
+ *                     format: uuid
+ *                     example: 550e8400-e29b-41d4-a716-446655440001
+ *                   gymId:
+ *                     type: string
+ *                     format: uuid
+ *                     example: 550e8400-e29b-41d4-a716-446655440002
+ *                   title:
+ *                     type: string
+ *                     example: Workout Reminder
+ *                   message:
+ *                     type: string
+ *                     example: Do your workout today
+ *                   type:
+ *                     type: string
+ *                     example: WORKOUT_REMINDER
+ *                   isRead:
+ *                     type: boolean
+ *                     example: false
+ *                   createdAt:
+ *                     type: string
+ *                     format: date-time
+ *                     example: 2026-10-01T10:00:00.000Z
+ *
+ *       401:
+ *         description: Authentication required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       500:
+ *         description: Failed to fetch notifications
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: Failed to fetch notifications
+ */
+
 router.get("/notifications", authMiddleware, notificationController.getNotifications);
 
 /**
- * @route PATCH /api/gym/notifications/:notificationId/read - Mark a notification as read
- * @description Marks a specific notification as read for the authenticated user. Only the owner of the notification can mark it as read.
- * @access Private (Requires authentication)
+ * @openapi
+ * /api/gym/{notificationId}/read:
+ *   patch:
+ *     tags:
+ *       - Notifications
+ *     summary: Mark notification as read
+ *     description: Marks a notification as read for the authenticated user.
+ *     security:
+ *       - cookieAuth: []
+ *
+ *     parameters:
+ *       - in: path
+ *         name: notificationId
+ *         required: true
+ *         description: ID of the notification
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 550e8400-e29b-41d4-a716-446655440000
+ *
+ *     responses:
+ *       200:
+ *         description: Notification marked as read successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/MessageResponse'
+ *
+ *       401:
+ *         description: Authentication required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *
+ *       500:
+ *         description: Failed to mark notification as read
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: Failed to mark notification as read
  */
 
 router.patch(

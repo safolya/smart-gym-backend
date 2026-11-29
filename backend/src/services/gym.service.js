@@ -6,6 +6,6 @@ exports.createGym=async(userId,{name,location})=>{
 }
 
 
-exports.joinGym=async({userId,gymId})=>{
+exports.joinGym=async(userId,gymId)=>{
     return await gymRepository.addMember(userId,gymId);
 }

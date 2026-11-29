@@ -1,6 +1,6 @@
 const gymService=require("../services/gym.service")
 
-exports.createGym=async(req,res)=>{
+exports.createGym=async(req,res,next)=>{
   try {
     const data=await gymService.createGym(req.user.id,req.body);
     res.status(201).json({
@@ -8,16 +8,13 @@ exports.createGym=async(req,res)=>{
         data
     })
   } catch (error) {
-    console.log(error.messgae)
-    res.status(400).json({
-        messgae:"Internal Server Error"
-    })
+    next(error);
   }
 }
 
 
 
-exports.joinGym=async(req,res)=>{
+exports.joinGym=async(req,res,next)=>{
   try {
 
     const data=await gymService.joinGym(req.user.id,req.params.gymId);
@@ -28,9 +25,6 @@ exports.joinGym=async(req,res)=>{
     })
     
   } catch (error) {
-    console.log(error.message);
-    res.status(400).json({
-        messgae:"Internal Server Error"
-    })
+    next(error);
   }
 }

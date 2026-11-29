@@ -1,6 +1,6 @@
 const subscriptionServices=require("../services/subscription.service")
 
-exports.subscription=async(req,res)=>{
+exports.subscription=async(req,res,next)=>{
     try {
         const { gymId, planId } = req.params;
         const userId = req.user.id;
@@ -9,6 +9,6 @@ exports.subscription=async(req,res)=>{
         res.status(201).json(subscription);
 
     } catch (error) {
-        res.status(500).json({ error: error.message, message: "Error occurred while subscribing to the plan" });
+        next(error);
     }
 }

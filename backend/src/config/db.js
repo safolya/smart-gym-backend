@@ -21,4 +21,7 @@ const adapter = new PrismaPg(pool);
 
 const prisma = new PrismaClient({ adapter });
 
+
+prisma.pool = pool;
+
 module.exports = prisma;

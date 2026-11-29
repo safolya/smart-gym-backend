@@ -2,7 +2,12 @@ const prisma = require("../config/db")
 
 exports.createUser=(data)=>{
     return prisma.user.create({
-        data
+        data,
+        select: {
+            id: true,
+            email: true,
+            role: true
+        }
     })
 };
 

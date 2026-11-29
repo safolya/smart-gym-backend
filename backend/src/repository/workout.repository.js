@@ -1,40 +1,60 @@
 const prisma = require("../config/db")
 
+
+exports.findExercisesByIdsForGym = (gymId, exerciseIds) => {
+        return prisma.exercise.findMany({
+            where: {
+                gymId,
+                id: {
+                    in: exerciseIds,
+                },
+            },
+            select: {
+                id: true,
+            },
+        });
+    };
+
 exports.createWorkout = (gymId, userId, logs) => {
     return prisma.workout.create({
         data: {
             userId,
             gymId,
-            logs: {
+            WorkoutLog: {
                 create: logs.map((log) => ({
                     exerciseId: log.exerciseId,
-                    sets: log.sets,
-                    reps: log.reps,
-                    weight: log.weight,
+                    sets: Number(log.sets),
+                    reps: Number(log.reps),
+                    weight: Number(log.weight),
                 })),
             },
         },
-        include:{
-            logs:true
+        include: {
+            WorkoutLog: {
+                include: {
+                    Exercise: true,
+                },
+            },
         }
     })
 }
 
-exports.getWorkouts=(userId,gymId)=>{
+exports.getWorkouts = (userId, gymId) => {
     return prisma.workout.findMany({
-        where:{
+        where: {
             userId,
             gymId
         },
-        include:{
-            logs:{
-                include:{
-                    exercise:true
-                }
-            }
+
+        include: {
+            WorkoutLog: {
+                include: {
+                    Exercise: true,
+                },
+            },
         },
-        orderBy:{
-            createdAt:"desc"
+        orderBy: {
+            createdAt: "desc"
         }
     })
 }

@@ -6,7 +6,7 @@ exports.create=(userId,name,location)=>{
             name,
             location,
             ownerId:userId,
-            members:{
+            Membership:{
                 create:{
                     userId:userId,
                     role:"OWNER"
@@ -14,7 +14,7 @@ exports.create=(userId,name,location)=>{
             }
         },
         include:{
-            members:true
+            Membership:true
         }
     })
 }

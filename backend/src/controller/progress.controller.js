@@ -1,6 +1,6 @@
 const progressService=require("../services/progress.service")
 
-exports.addProgress=async(req,res)=>{
+exports.addProgress=async(req,res,next)=>{
     try {
         const userId=req.user.id;
         const {gymId}=req.params;
@@ -11,15 +11,11 @@ exports.addProgress=async(req,res)=>{
             data
         })
     } catch (error) {
-        console.log(error);
-        res.status(400).json({
-            error:error.message,
-            message:"Something went wrong"
-        })
+        next(error);
     }
 }
 
-exports.getProgress=async(req,res)=>{
+exports.getProgress=async(req,res,next)=>{
     try {
         const userId=req.user.id;
         const {gymId}=req.params;
@@ -30,15 +26,11 @@ exports.getProgress=async(req,res)=>{
         })
     }   
         catch (error) {
-        console.log(error); 
-        res.status(400).json({
-            error:error.message,
-            message:"Something went wrong"
-        })
+        next(error);
     }
 }
 
-exports.getWeightTrend=async(req,res)=>{
+exports.getWeightTrend=async(req,res,next)=>{
     try {
         const userId=req.user.id;
         const {gymId}=req.params;
@@ -48,11 +40,7 @@ exports.getWeightTrend=async(req,res)=>{
             data
         })
     } catch (error) {
-        console.log(error); 
-        res.status(400).json({
-            error:error.message,
-            message:"Something went wrong"
-        })
+        next(error);
     }
     
 

@@ -3,7 +3,7 @@ const authService=require("../services/auth.service")
 
 
 
-exports.register=async(req,res)=>{
+exports.register=async(req,res,next)=>{
     try {
         const user=await authService.register(req.body);
         res.status(201).json({
@@ -11,19 +11,43 @@ exports.register=async(req,res)=>{
             user
         })
     } catch (error) {
-        console.log(error.message)
+        next(error);
     }
 }
 
-exports.login=async(req,res)=>{
+exports.login=async(req,res,next)=>{
     try {
         const data=await authService.login(req.body);
-        res.cookie("token",data)
+        res.cookie("token",data,{
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    maxAge: 24 * 60 * 60 * 1000,
+})
         res.json({
             message:"User succesfully loged In",
-            data
         })
     } catch (error) {
-        console.log(error.message);
+        next(error);
     }
 }
+
+exports.logout = async (req, res, next) => {
+    try {
+        res.clearCookie("token", {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite:
+                process.env.NODE_ENV === "production"
+                    ? "none"
+                    : "lax",
+        });
+
+        res.status(200).json({
+            message: "User successfully logged out",
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};

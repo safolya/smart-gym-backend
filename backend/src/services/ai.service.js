@@ -10,36 +10,49 @@ exports.getInsights=async(gymId,userId)=>{
 
     //get progress and workout data from user
     const data=await getUserData(gymId,userId);
-    console.log("User data:", data);
 
     //using data create rule based logic
     const ruleData=await ruleLogic(data);
-    console.log("Rule data:", ruleData)
     
     //using data prepare a data for ai recommendation
     const aiData=await prepareData(data);
-    console.log("AI data:", aiData);
 
-    //using aiData generating ai insights
-    const aIInsights=await aiInsights(aiData);
-    console.log("AI insights:", aIInsights);
+    let finalAI = {
+        insights: [],
+        recommendations: [],
+    };
 
-    const parsed = extractJSON(aIInsights);
-    console.log("parsed result:",parsed)
+    try {
 
-    let finalAI = null;
+        // Generate AI insights
+        const aIInsights = await aiInsights(aiData);
 
-    if (validateAIOutput(parsed)) {
-        finalAI = parsed;
+        // Extract JSON from AI response
+        const parsed = extractJSON(aIInsights);
+
+        // Validate AI output
+        if (validateAIOutput(parsed)) {
+            finalAI = parsed;
+        }
+
+    } catch (error) {
+
+        // Do not fail the entire endpoint if AI fails
+        console.warn(
+            "AI insights generation failed:",
+            error.message
+        );
+
     }
 
-    console.log("final result:",finalAI);
+    // Merge rule-based and AI insights
+    const mergeData = mergeInsights(
+        ruleData,
+        finalAI
+    );
 
-    const mergeData=await mergeInsights(ruleData,finalAI)
-    console.log("mergeInsights:",mergeData);
-
-    return {ruleData,aiInsights: mergeData || {
-    insights: [],
-    recommendations: []
-  }};
+    return {
+        ruleData,
+        aiInsights: mergeData,
+    };;
 }

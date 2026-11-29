@@ -11,25 +11,21 @@ exports.progress=async(userId,gymId,data)=>{
             weight,
             bodyFat,
             notes,
-            photo:
-            photo
-            ?
-            {
-                create:[
-                {
-                    url:photo.url,
-                    publicId:photo.publicId
-                }
-                ]
-            }
-            :
-            undefined
+               ProgressPhoto: photo
+                ? {
+                      create: [
+                          {
+                              url: photo.url,
+                              publicId: photo.publicId,
+                          },
+                      ],
+                  }
+                : undefined,
         },
         include:{
-            photo:true
+            ProgressPhoto:true
         }
     })
-    await redis.del(`progress:${userId}:${gymId}`);
     return result;
 }
 
@@ -41,7 +37,7 @@ exports.getProgress=async(userId,gymId)=>{
         },
         include:{
 
-            photo:true
+            ProgressPhoto:true
         },
         orderBy:{
             createdAt:"asc"

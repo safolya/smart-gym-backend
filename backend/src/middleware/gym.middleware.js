@@ -1,4 +1,5 @@
 const prisma=require("../config/db")
+const appError=require("../utils/appError")
 
 module.exports=async(req,res,next)=>{
   const {gymId}=req.params;
@@ -10,9 +11,7 @@ module.exports=async(req,res,next)=>{
     }
   })
   if(!membership){
-    return res.status(401).json({
-        message:"Not a part of this gym"
-    })
+    throw new appError("You are not a member of this gym", 403);
   }
   req.membership=membership;
 

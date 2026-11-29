@@ -1,7 +1,7 @@
 const workoutService=require("../services/workout.service")
 
 
-exports.createWorkout=async(req,res)=>{
+exports.createWorkout=async(req,res,next)=>{
     try {
         const {gymId}=req.params;
         const userId=req.user.id;
@@ -12,27 +12,21 @@ exports.createWorkout=async(req,res)=>{
             data
         })
     } catch (error) {
-        res.status(400).json({
-            error:error.message,
-            message:"Something went wrong"
-        })
+        next(error);
     }
 }
 
 
-exports.getWorkouts=async(req,res)=>{
+exports.getWorkouts=async(req,res,next)=>{
     try {
-        const {userId}=req.user.id;
+        const userId=req.user.id;
         const {gymId}=req.params
         const data=await workoutService.getWorkouts(userId,gymId);
         res.status(200).json({
-            message:"Wokouts Fetch done",
+            message:"Workouts Fetch done",
             data
         })
     } catch (error) {
-        res.status(400).json({
-            error:error.message,
-            messagge:"Something Went Wrong"
-        })
+        next(error);
     }
 }

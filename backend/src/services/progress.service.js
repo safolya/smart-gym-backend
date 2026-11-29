@@ -5,7 +5,7 @@ const uploadToCloudinary = require("../utils/uploadToCloudinary");
 exports.addProgress = async (userId, gymId, data, file) => {
     console.log(gymId)
 
-    const uploadPhoto = null;
+    let uploadPhoto = null;
 
     if (file) {
         uploadPhoto = await uploadToCloudinary(file.buffer, "smart-gym/progress");
@@ -14,6 +14,8 @@ exports.addProgress = async (userId, gymId, data, file) => {
         userId, gymId,
         {
             ...data,
+            weight: Number(data.weight),
+            bodyFat: Number(data.bodyFat),
             photo: uploadPhoto ?
                 {
                     url:

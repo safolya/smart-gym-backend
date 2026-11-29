@@ -1,9 +1,28 @@
 const prisma=require("../config/db")
 
 exports.createNotification = (data) => {
-  return prisma.notification.create({
-    data,
-  });
+    const { idempotencyKey, ...notificationData } = data;
+
+    // Preserve normal creation for notifications
+    // that don't originate from an idempotent job.
+    if (!idempotencyKey) {
+        return prisma.notification.create({
+            data: notificationData,
+        });
+    }
+
+    // Return the existing notification if this job
+    // has already created one.
+    return prisma.notification.upsert({
+        where: {
+            idempotencyKey,
+        },
+        update: {},
+        create: {
+            ...notificationData,
+            idempotencyKey,
+        },
+    });
 };
 
 exports.getNotificationsForUser=async(userId)=>{

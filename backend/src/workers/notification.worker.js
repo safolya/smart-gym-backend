@@ -8,26 +8,47 @@ const worker = new Worker(
     async (job) => {
         if (job.name === "subscription-expiry-reminder") {
             const { userId, gymId, title, message } = job.data;
-
+           
+        const notification =
             await notificationService.createNotification({
                 userId,
                 gymId,
                 title,
                 message,
-                type:"SUBSCRIPTION"
+                type: "SUBSCRIPTION",
+                idempotencyKey: `notification:${job.id}`,
             })
 
-            
-            return { success:true };
+
+            return { success: true,
+                notificationId: notification.id
+             };
+        }else{
+            throw new Error(`Unknown notification job: ${job.name}`)
         }
     },
     { connection }
 );
 
 worker.on("completed", (job) => {
-    console.log(` Notification Job completed: ${job.id}`);
+    console.log(
+        `Notification job completed: ${job.id}`
+    );
 });
 
-worker.on("failed", (job, err) => {
-    console.error(`Notification Job failed: ${job?.id}`, err.message);
+worker.on("failed", (job, error) => {
+    console.error("Notification job failed:", {
+        jobId: job?.id,
+        jobName: job?.name,
+        attemptsMade: job?.attemptsMade,
+        maxAttempts: job?.opts?.attempts,
+        error: error.message,
+    });
 });
+
+worker.on("error", (error) => {
+    console.error("Notification worker error:", error);
+});
+
+
+module.exports = worker;

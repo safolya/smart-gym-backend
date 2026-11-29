@@ -15,11 +15,20 @@ exports.getUserData=async(gymId,userId)=>{
             gymId
         },
         include:{
-            logs:{
-                include:{exercise:true}
+            WorkoutLog:{
+                include:{Exercise:true}
             }
         }
     })
+
+    const normalizedWorkout = workout.map((w) => ({
+        ...w,
+
+        logs: w.WorkoutLog.map((log) => ({
+            ...log,
+            exercise: log.Exercise
+        }))
+    }));
 
     return {progress,workout}
 }
