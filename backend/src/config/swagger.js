@@ -11,12 +11,18 @@ const options = {
                 "Backend API for gym management, memberships, subscriptions, workouts, progress tracking, notifications, and AI insights.",
         },
 
+
         servers: [
+            {
+                url: "https://smart-gym-backend-k21d.onrender.com",
+                description: "Production server (Render)",
+            },
             {
                 url: "http://localhost:5000",
                 description: "Local development server",
             },
         ],
+
 
         components: {
             securitySchemes: {
