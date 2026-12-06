@@ -1,5 +1,7 @@
 const prisma=require("../config/db")
-const redis=require("../config/redis")
+// Redis was unused in this repository; keep this note beside the former import
+// to document that progress persistence and reads are database-only.
+// const redis=require("../config/redis")
 
 exports.progress=async(userId,gymId,data)=>{
     console.log(gymId,data)

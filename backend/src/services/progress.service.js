@@ -1,5 +1,7 @@
 const progressRepository = require("../repository/progress.repository")
-const redis = require("../config/redis");
+// Temporary development mode: progress endpoints intentionally avoid the
+// standalone Redis client while keeping Redis available to queues/workers.
+// const redis = require("../config/redis");
 const uploadToCloudinary = require("../utils/uploadToCloudinary");
 
 exports.addProgress = async (userId, gymId, data, file) => {
@@ -29,45 +31,23 @@ exports.addProgress = async (userId, gymId, data, file) => {
 
         }
     )
-    await redis.del(
-        `progress:${userId}:${gymId}`
-    );
+    // The former cache invalidation is intentionally disabled so a committed
+    // progress record cannot turn into an HTTP error if Redis is unavailable.
+    // await redis.del(`progress:${userId}:${gymId}`);
     return progress;
 }
 
 exports.getProgress = async (userId, gymId) => {
-
-    // Unique cache key
-    const cacheKey = `progress:${userId}:${gymId}`;
-
-    // 1. Check Redis
-    const cachedData = await redis.get(cacheKey);
-
-    // 2. Return cached data if exists
-    if (cachedData) {
-        console.log("Cache hit");
-
-        return JSON.parse(cachedData);
-    }
-
-    console.log("Database hit");
-
-    const data = await progressRepository.getProgress(
-        userId,
-        gymId
-    );
-
-    // 4. Save in Redis for 1 hour
-    await redis.set(
-        cacheKey,
-        JSON.stringify(data),
-        "EX",
-        3600
-    );
-
-
-    return data;
-
+    // Temporary development mode: read the authoritative history directly
+    // from PostgreSQL. Keep the previous Redis implementation commented here
+    // for an easy, explicit re-enable after a quota-safe cache is available.
+    // const cacheKey = `progress:${userId}:${gymId}`;
+    // const cachedData = await redis.get(cacheKey);
+    // if (cachedData) return JSON.parse(cachedData);
+    // const data = await progressRepository.getProgress(userId, gymId);
+    // await redis.set(cacheKey, JSON.stringify(data), "EX", 3600);
+    // return data;
+    return progressRepository.getProgress(userId, gymId);
 }
 
 exports.getWeightTrend = async (userId, gymId) => {

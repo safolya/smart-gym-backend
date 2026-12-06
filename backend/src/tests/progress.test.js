@@ -8,8 +8,45 @@ const PASSWORD = "password123";
 const unique = () =>
     `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
+const createCleanupTracker = () => ({
+    userIds: new Set(),
+    gymIds: new Set(),
+    progressIds: new Set(),
+});
 
-const registerAndLogin = async (prefix) => {
+const cleanupTrackedProgressRecords = async (tracker) => {
+    const progressIds = [...tracker.progressIds];
+    const userIds = [...tracker.userIds];
+    const gymIds = [...tracker.gymIds];
+    const membershipScope = [];
+    if (userIds.length) membershipScope.push({ userId: { in: userIds } });
+    if (gymIds.length) membershipScope.push({ gymId: { in: gymIds } });
+
+    // Remove only fixture rows tracked by the two Redis-independence tests,
+    // respecting the ProgressPhoto -> ProgressLog foreign-key dependency.
+    if (progressIds.length) {
+        await prisma.progressPhoto.deleteMany({ where: { progressId: { in: progressIds } } });
+        await prisma.progressLog.deleteMany({ where: { id: { in: progressIds } } });
+        expect(await prisma.progressPhoto.count({ where: { progressId: { in: progressIds } } })).toBe(0);
+        expect(await prisma.progressLog.count({ where: { id: { in: progressIds } } })).toBe(0);
+    }
+    if (membershipScope.length) {
+        await prisma.membership.deleteMany({ where: { OR: membershipScope } });
+        expect(await prisma.membership.count({ where: { OR: membershipScope } })).toBe(0);
+    }
+    if (gymIds.length) {
+        await prisma.gym.deleteMany({ where: { id: { in: gymIds } } });
+        expect(await prisma.gym.count({ where: { id: { in: gymIds } } })).toBe(0);
+    }
+    if (userIds.length) {
+        await prisma.profile.deleteMany({ where: { userId: { in: userIds } } });
+        await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+        expect(await prisma.profile.count({ where: { userId: { in: userIds } } })).toBe(0);
+        expect(await prisma.user.count({ where: { id: { in: userIds } } })).toBe(0);
+    }
+};
+
+const registerAndLogin = async (prefix, tracker) => {
 
     const email = `${prefix}_${unique()}@gmail.com`;
 
@@ -21,6 +58,7 @@ const registerAndLogin = async (prefix) => {
         });
 
     expect(registerResponse.statusCode).toBe(201);
+    if (registerResponse.body.user?.id) tracker?.userIds.add(registerResponse.body.user.id);
 
 
     const loginResponse = await request(app)
@@ -41,7 +79,7 @@ const registerAndLogin = async (prefix) => {
 };
 
 
-const createGym = async (cookie, prefix = "Progress Gym") => {
+const createGym = async (cookie, prefix = "Progress Gym", tracker) => {
 
     const response = await request(app)
         .post("/api/gym/")
@@ -53,6 +91,7 @@ const createGym = async (cookie, prefix = "Progress Gym") => {
 
 
     expect(response.statusCode).toBe(201);
+    if (response.body.data?.id) tracker?.gymIds.add(response.body.data.id);
 
     return response.body.data;
 };
@@ -61,10 +100,11 @@ const createGym = async (cookie, prefix = "Progress Gym") => {
 const addProgress = async (
     cookie,
     gymId,
-    data = {}
+    data = {},
+    tracker
 ) => {
 
-    return request(app)
+    const response = await request(app)
         .post(`/api/gym/${gymId}/progress`)
         .set("Cookie", cookie)
         .send({
@@ -73,10 +113,17 @@ const addProgress = async (
             notes: "Good progress",
             ...data,
         });
+    if (response.body.data?.id) tracker?.progressIds.add(response.body.data.id);
+    return response;
 };
 
 
 describe("Progress API", () => {
+
+    // Restore the Redis spies used by the temporary Redis-independence checks.
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
 
 
     test(
@@ -649,165 +696,54 @@ describe("Progress API", () => {
     );
 
 
-    test(
-        "should cache progress data in Redis",
-        async () => {
+    // Regression: Redis may be configured for queues, but progress history no
+    // longer reads or writes it; a cache failure cannot fail this endpoint.
+    test("should fetch progress history directly without Redis", async () => {
+        const tracker = createCleanupTracker();
+        const redisGet = jest.spyOn(redis, "get").mockRejectedValue(new Error("Redis unavailable"));
+        const redisSet = jest.spyOn(redis, "set").mockRejectedValue(new Error("Redis unavailable"));
+        try {
+            const cookie = await registerAndLogin("progress_no_redis_read", tracker);
+            const gym = await createGym(cookie, "Progress Gym", tracker);
+            await addProgress(cookie, gym.id, { weight: 75, bodyFat: 18, notes: "Direct database read" }, tracker);
 
-            const cookie =
-                await registerAndLogin(
-                    "progress_cache"
-                );
+            const response = await request(app)
+                .get(`/api/gym/${gym.id}/getProgress`)
+                .set("Cookie", cookie);
 
-            const gym =
-                await createGym(cookie);
-
-
-            await addProgress(
-                cookie,
-                gym.id,
-                {
-                    weight: 75,
-                    bodyFat: 18,
-                    notes: "Cache test",
-                }
-            );
-
-
-            const user =
-                await prisma.user.findFirst({
-                    where: {
-                        email: {
-                            startsWith:
-                                "progress_cache_",
-                        },
-                    },
-                    orderBy: {
-                        createdAt: "desc",
-                    },
-                });
-
-
-            expect(user).toBeTruthy();
-
-
-            const cacheKey =
-                `progress:${user.id}:${gym.id}`;
-
-
-            await redis.del(cacheKey);
-
-
-            const firstResponse =
-                await request(app)
-                    .get(
-                        `/api/gym/${gym.id}/getProgress`
-                    )
-                    .set(
-                        "Cookie",
-                        cookie
-                    );
-
-
-            expect(
-                firstResponse.statusCode
-            ).toBe(200);
-
-
-            const cachedData =
-                await redis.get(cacheKey);
-
-
-            expect(cachedData).not.toBeNull();
-
-
-            const parsedCache =
-                JSON.parse(cachedData);
-
-
-            expect(
-                Array.isArray(parsedCache)
-            ).toBe(true);
-
-
-            expect(parsedCache).toHaveLength(1);
+            expect(response.statusCode).toBe(200);
+            expect(response.body.data).toHaveLength(1);
+            expect(response.body.data[0].notes).toBe("Direct database read");
+            expect(redisGet).not.toHaveBeenCalled();
+            expect(redisSet).not.toHaveBeenCalled();
+        } finally {
+            await cleanupTrackedProgressRecords(tracker);
         }
-    );
+    });
 
+    // Regression: a successful PostgreSQL insert is returned even if the old
+    // Redis invalidation operation would have failed.
+    test("should save progress without Redis cache invalidation", async () => {
+        const tracker = createCleanupTracker();
+        const redisDelete = jest.spyOn(redis, "del").mockRejectedValue(new Error("Redis unavailable"));
+        try {
+            const cookie = await registerAndLogin("progress_no_redis_delete", tracker);
+            const gym = await createGym(cookie, "Progress Gym", tracker);
 
-    test(
-        "should invalidate the Redis cache after adding progress",
-        async () => {
+            const response = await addProgress(cookie, gym.id, {
+                weight: 77,
+                bodyFat: 17,
+                notes: "Database write without cache invalidation",
+            }, tracker);
 
-            const cookie =
-                await registerAndLogin(
-                    "progress_cache_invalidate"
-                );
-
-            const gym =
-                await createGym(cookie);
-
-
-            await addProgress(
-                cookie,
-                gym.id,
-                {
-                    weight: 80,
-                    bodyFat: 20,
-                }
-            );
-
-
-            const user =
-                await prisma.user.findFirst({
-                    where: {
-                        email: {
-                            startsWith:
-                                "progress_cache_invalidate_",
-                        },
-                    },
-                    orderBy: {
-                        createdAt: "desc",
-                    },
-                });
-
-
-            expect(user).toBeTruthy();
-
-
-            const cacheKey =
-                `progress:${user.id}:${gym.id}`;
-
-
-            await request(app)
-                .get(
-                    `/api/gym/${gym.id}/getProgress`
-                )
-                .set(
-                    "Cookie",
-                    cookie
-                );
-
-
-            expect(
-                await redis.get(cacheKey)
-            ).not.toBeNull();
-
-
-            await addProgress(
-                cookie,
-                gym.id,
-                {
-                    weight: 78,
-                    bodyFat: 18,
-                }
-            );
-
-
-            expect(
-                await redis.get(cacheKey)
-            ).toBeNull();
+            expect(response.statusCode).toBe(200);
+            expect(response.body.data.id).toBeTruthy();
+            expect(await prisma.progressLog.findUnique({ where: { id: response.body.data.id } })).not.toBeNull();
+            expect(redisDelete).not.toHaveBeenCalled();
+        } finally {
+            await cleanupTrackedProgressRecords(tracker);
         }
-    );
+    });
 
     test("should reject non-image file upload", async () => {
     const cookie = await registerAndLogin("progress_invalid_file");

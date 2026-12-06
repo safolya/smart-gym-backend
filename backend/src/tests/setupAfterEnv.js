@@ -42,7 +42,7 @@ afterAll(async () => {
         console.error("Failed to close BullMQ Redis connection:", error);
     }
 
-    // Close the standalone Redis client used by progress caching.
+    // Close the standalone Redis client imported by tests (not the BullMQ client).
     try {
         await closeRedisClient(redis);
     } catch (error) {
