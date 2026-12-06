@@ -80,6 +80,36 @@ const options = {
                     },
                 },
 
+                GymMembershipSummary: {
+                    type: "object",
+                    required: ["gymId", "gymName", "role"],
+                    properties: {
+                        gymId: { type: "string", format: "uuid" },
+                        gymName: { type: "string", example: "Iron Fitness" },
+                        role: { type: "string", enum: ["MEMBER", "OWNER", "TRAINER"] },
+                    },
+                },
+
+                CurrentUserResponse: {
+                    type: "object",
+                    required: ["user", "memberships"],
+                    properties: {
+                        user: {
+                            type: "object",
+                            required: ["id", "email", "role"],
+                            properties: {
+                                id: { type: "string", format: "uuid" },
+                                email: { type: "string", format: "email" },
+                                role: { type: "string", enum: ["USER", "OWNER", "TRAINER", "ADMIN"] },
+                            },
+                        },
+                        memberships: {
+                            type: "array",
+                            items: { $ref: "#/components/schemas/GymMembershipSummary" },
+                        },
+                    },
+                },
+
                 ErrorResponse: {
                     type: "object",
                     properties: {

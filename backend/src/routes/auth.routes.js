@@ -1,5 +1,6 @@
 const router = require("express").Router();
 const authController = require("../controller/auth.controller")
+const authMiddleware = require("../middleware/auth.middleware")
 const validate= require("../middleware/validate.middleware")
 const {loginLimiter}=require("../middleware/rateLimit.middleware")
 
@@ -104,6 +105,32 @@ router.post("/register", validate(registerSchema), authController.register);
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post("/login", loginLimiter, validate(loginSchema), authController.login);
+
+/**
+ * @openapi
+ * /api/auth/me:
+ *   get:
+ *     summary: Get the current authenticated user
+ *     description: Returns the user identified by the JWT in the HTTP-only token cookie and only that user's gym memberships.
+ *     tags:
+ *       - Authentication
+ *     security:
+ *       - cookieAuth: []
+ *     responses:
+ *       200:
+ *         description: Current user and their gym memberships
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/CurrentUserResponse'
+ *       401:
+ *         description: Authentication is missing, invalid, expired, or the user no longer exists
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.get("/me", authMiddleware, authController.me);
 
 
 /**

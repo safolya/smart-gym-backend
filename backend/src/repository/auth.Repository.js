@@ -19,3 +19,27 @@ exports.findByEmail=(email)=>{
         }
     })
 }
+
+exports.findCurrentUserById=(userId)=>{
+    return prisma.user.findUnique({
+        where:{
+            id:userId
+        },
+        select:{
+            id:true,
+            email:true,
+            role:true,
+            Membership:{
+                select:{
+                    role:true,
+                    Gym:{
+                        select:{
+                            id:true,
+                            name:true
+                        }
+                    }
+                }
+            }
+        }
+    })
+}

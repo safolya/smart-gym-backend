@@ -3,9 +3,26 @@ const redis = require("../config/redis");
 const prisma = require("../config/db");
 const notificationQueue = require("../queues/notification.queue");
 const maintenanceQueue = require("../queues/maintanence.queue");
+const { connection: bullmqConnection } = require("../config/bullmq");
+
+const closeRedisClient = async (client) => {
+    if (!client || client.status === "end") return;
+
+    try {
+        if (client.status === "ready") {
+            await client.quit();
+        } else {
+            client.disconnect();
+        }
+    } catch (error) {
+        if (client.status !== "end") client.disconnect();
+        throw error;
+    }
+};
 
 afterAll(async () => {
-    // Close BullMQ queues
+    // Jest runs this global hook only after all test files and their afterEach hooks finish.
+    // Queue connections use the shared BullMQ client, so close wrappers before their client.
     try {
         await notificationQueue.close();
     } catch (error) {
@@ -18,15 +35,18 @@ afterAll(async () => {
         console.error("Failed to close maintenance queue:", error);
     }
 
-    // Close Redis
+    // Queue.close() leaves the raw shared ioredis client open. Close it exactly once here.
     try {
-        if (redis.status === "ready") {
-            await redis.quit();
-        } else {
-            redis.disconnect();
-        }
+        await closeRedisClient(bullmqConnection);
     } catch (error) {
-        redis.disconnect();
+        console.error("Failed to close BullMQ Redis connection:", error);
+    }
+
+    // Close the standalone Redis client used by progress caching.
+    try {
+        await closeRedisClient(redis);
+    } catch (error) {
+        console.error("Failed to close Redis client:", error);
     }
 
     // Disconnect Prisma

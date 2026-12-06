@@ -46,4 +46,23 @@ exports.login=async({email,password})=>{
 return token;
 }
 
+exports.getCurrentUser=async(userId)=>{
+   const currentUser=await authRespository.findCurrentUserById(userId);
+
+   if(!currentUser){
+      throw new appError("Authentication required",401);
+   }
+
+   const {Membership,...user}=currentUser;
+
+   return {
+      user,
+      memberships:Membership.map(({role,Gym})=>({
+         gymId:Gym.id,
+         gymName:Gym.name,
+         role
+      }))
+   };
+}
+
 

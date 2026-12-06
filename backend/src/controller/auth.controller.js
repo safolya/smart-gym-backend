@@ -32,6 +32,15 @@ exports.login=async(req,res,next)=>{
     }
 }
 
+exports.me=async(req,res,next)=>{
+    try {
+        const currentUser=await authService.getCurrentUser(req.user.id);
+        res.status(200).json(currentUser);
+    } catch (error) {
+        next(error);
+    }
+}
+
 exports.logout = async (req, res, next) => {
     try {
         res.clearCookie("token", {
