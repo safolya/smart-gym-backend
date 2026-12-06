@@ -12,6 +12,14 @@ const createSubscriptionSchema = z.object({
     }),
 });
 
+const listGymSubscriptionsSchema = z.object({
+    params: z.any(),
+    query: z.object({
+        status: z.enum(["ACTIVE", "EXPIRE", "CANCELLED"]).optional(),
+    }).strict(),
+});
+
 module.exports = {
     createSubscriptionSchema,
+    listGymSubscriptionsSchema,
 };

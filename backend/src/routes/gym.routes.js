@@ -27,6 +27,7 @@ const {
 
 const {
     createSubscriptionSchema,
+    listGymSubscriptionsSchema,
 } = require("../validation/subscription.validation");
 
 const {
@@ -393,6 +394,77 @@ router.post("/:gymId/plans",authMiddleware, validateGymId, gymMiddleware,roleMid
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post("/:gymId/subscribe/:planId",authMiddleware, validateGymId, validate(createSubscriptionSchema), subscriptionController.subscription);
+
+/**
+ * @openapi
+ * /api/gym/{gymId}/subscriptions:
+ *   get:
+ *     tags:
+ *       - Gym
+ *     summary: List subscriptions for a gym
+ *     description: Returns subscriptions for the requested gym, newest first. Only a user with OWNER membership in that gym may access this roster. Status is effective status, with ACTIVE records whose endDate has passed returned as EXPIRE.
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: gymId
+ *         required: true
+ *         description: ID of the gym
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 550e8400-e29b-41d4-a716-446655440000
+ *       - in: query
+ *         name: status
+ *         required: false
+ *         description: Filter by effective subscription status
+ *         schema:
+ *           type: string
+ *           enum: [ACTIVE, EXPIRE, CANCELLED]
+ *     responses:
+ *       200:
+ *         description: Subscriptions fetched successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [message, data]
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Subscriptions fetched successfully
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/GymSubscriptionResponse'
+ *       400:
+ *         description: Invalid gym ID or status filter
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: Authentication required or JWT is invalid/expired
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: Caller is not a member of the gym or does not have OWNER membership role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.get(
+    "/:gymId/subscriptions",
+    authMiddleware,
+    validateGymId,
+    validate(listGymSubscriptionsSchema),
+    gymMiddleware,
+    roleMiddleware("OWNER"),
+    subscriptionController.listGymSubscriptions,
+);
 
 /**
  * @openapi

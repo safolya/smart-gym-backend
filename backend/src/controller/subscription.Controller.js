@@ -12,3 +12,18 @@ exports.subscription=async(req,res,next)=>{
         next(error);
     }
 }
+
+exports.listGymSubscriptions=async(req,res,next)=>{
+    try {
+        const data=await subscriptionServices.listGymSubscriptions(
+            req.params.gymId,
+            req.query.status,
+        );
+        res.status(200).json({
+            message:"Subscriptions fetched successfully",
+            data,
+        });
+    } catch (error) {
+        next(error);
+    }
+}

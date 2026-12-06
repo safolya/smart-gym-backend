@@ -254,6 +254,7 @@ const options = {
                 },
                 SubscriptionResponse: {
                     type: "object",
+                    required: ["id", "userId", "gymId", "planId", "status", "createdAt", "startDate", "endDate"],
                     properties: {
                         id: {
                             type: "string",
@@ -275,6 +276,11 @@ const options = {
                             format: "uuid",
                             example: "9f2c1d4e-6a73-4b85-b921-123456789abc"
                         },
+                        createdAt: {
+                            type: "string",
+                            format: "date-time",
+                            example: "2026-09-29T10:30:00.000Z"
+                        },
                         startDate: {
                             type: "string",
                             format: "date-time",
@@ -287,9 +293,43 @@ const options = {
                         },
                         status: {
                             type: "string",
+                            enum: ["ACTIVE", "EXPIRE", "CANCELLED"],
                             example: "ACTIVE"
                         }
                     }
+                },
+                GymSubscriptionResponse: {
+                    type: "object",
+                    required: ["id", "gymId", "planId", "userId", "status", "createdAt", "startDate", "endDate", "member", "plan"],
+                    properties: {
+                        id: { type: "string", format: "uuid" },
+                        gymId: { type: "string", format: "uuid" },
+                        planId: { type: "string", format: "uuid" },
+                        userId: { type: "string", format: "uuid" },
+                        status: { type: "string", enum: ["ACTIVE", "EXPIRE", "CANCELLED"], description: "Effective status; ended ACTIVE records are returned as EXPIRE." },
+                        createdAt: { type: "string", format: "date-time" },
+                        startDate: { type: "string", format: "date-time" },
+                        endDate: { type: "string", format: "date-time" },
+                        member: {
+                            type: "object",
+                            required: ["id", "name", "email"],
+                            properties: {
+                                id: { type: "string", format: "uuid" },
+                                name: { type: "string", nullable: true },
+                                email: { type: "string", format: "email" },
+                            },
+                        },
+                        plan: {
+                            type: "object",
+                            required: ["id", "name", "duration", "price"],
+                            properties: {
+                                id: { type: "string", format: "uuid" },
+                                name: { type: "string" },
+                                duration: { type: "integer" },
+                                price: { type: "number", description: "Listed plan price; not a payment amount." },
+                            },
+                        },
+                    },
                 },
                 ExerciseRequest: {
                     type: "object",

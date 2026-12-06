@@ -99,3 +99,41 @@ exports.subscription = async (userId, gymId, planId) => {
     return subscription;
 
 }
+
+exports.listGymSubscriptions = async (gymId, requestedStatus) => {
+    // Capture once so every row in this response uses the same instant.
+    const now = new Date();
+    const rows = await subscriptionRepository.findSubscriptionsByGymId(gymId);
+
+    const subscriptions = rows.map((row) => {
+        const status = row.status === "ACTIVE" && row.endDate.getTime() <= now.getTime()
+            ? "EXPIRE"
+            : row.status;
+
+        return {
+            id: row.id,
+            gymId: row.gymId,
+            userId: row.userId,
+            planId: row.planId,
+            status,
+            createdAt: row.createdAt,
+            startDate: row.startDate,
+            endDate: row.endDate,
+            member: {
+                id: row.User.id,
+                name: row.User.Profile?.name ?? null,
+                email: row.User.email,
+            },
+            plan: {
+                id: row.Plan.id,
+                name: row.Plan.name,
+                duration: row.Plan.duration,
+                price: row.Plan.price,
+            },
+        };
+    });
+
+    return requestedStatus
+        ? subscriptions.filter((subscription) => subscription.status === requestedStatus)
+        : subscriptions;
+}

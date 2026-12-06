@@ -54,3 +54,43 @@ exports.ensureMembership = (userId, gymId) => {
 exports.createSubscription = async (data) => {
   return prisma.subscription.create({ data });
 }
+
+exports.findSubscriptionsByGymId = (gymId) => {
+  return prisma.subscription.findMany({
+    where: {
+      gymId,
+      // Subscription.gymId and planId are independent foreign keys. Enforce
+      // their gym pairing in the read query as well as on subscription create.
+      Plan: { is: { gymId } },
+    },
+    select: {
+      id: true,
+      gymId: true,
+      planId: true,
+      userId: true,
+      status: true,
+      createdAt: true,
+      startDate: true,
+      endDate: true,
+      Plan: {
+        select: {
+          id: true,
+          name: true,
+          duration: true,
+          price: true,
+        },
+      },
+      User: {
+        select: {
+          id: true,
+          email: true,
+          Profile: { select: { name: true } },
+        },
+      },
+    },
+    orderBy: [
+      { createdAt: "desc" },
+      { id: "desc" },
+    ],
+  });
+}
