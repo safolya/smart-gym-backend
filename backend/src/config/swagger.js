@@ -181,6 +181,16 @@ const options = {
                         }
                     }
                 },
+                GymMemberResponse: {
+                    type: "object",
+                    required: ["id", "email", "name", "role"],
+                    properties: {
+                        id: { type: "string", format: "uuid" },
+                        email: { type: "string", format: "email" },
+                        name: { type: "string", nullable: true, example: "Alex Morgan" },
+                        role: { type: "string", enum: ["MEMBER", "OWNER", "TRAINER"] },
+                    },
+                },
                 CreatePlanRequest: {
                     type: "object",
                     required: ["name", "price", "duration"],

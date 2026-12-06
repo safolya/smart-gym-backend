@@ -31,3 +31,24 @@ exports.addMember=(userId,gymId)=>{
         }
     )
 }
+
+exports.findMembersByGymId=(gymId)=>{
+    return prisma.membership.findMany({
+        where:{ gymId },
+        select:{
+            userId:true,
+            role:true,
+            User:{
+                select:{
+                    id:true,
+                    email:true,
+                    Profile:{ select:{ name:true } },
+                },
+            },
+        },
+        orderBy:[
+            { userId:"asc" },
+            { id:"asc" },
+        ],
+    })
+}

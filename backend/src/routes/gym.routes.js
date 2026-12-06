@@ -148,6 +148,62 @@ router.post("/:gymId/join",authMiddleware,validateGymId, validate(joinGymSchema)
 
 /**
  * @openapi
+ * /api/gym/{gymId}/members:
+ *   get:
+ *     tags:
+ *       - Gym
+ *     summary: List members of a gym
+ *     description: Returns the authenticated gym's membership roster. The caller must have OWNER or TRAINER membership in the requested gym. Platform roles do not grant access.
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: gymId
+ *         required: true
+ *         description: ID of the gym
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 550e8400-e29b-41d4-a716-446655440000
+ *     responses:
+ *       200:
+ *         description: Gym members fetched successfully; data is an empty array when no membership records exist
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [message, data]
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Gym members fetched successfully
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/GymMemberResponse'
+ *       400:
+ *         description: Invalid gym ID
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: Authentication required or JWT is invalid/expired
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: Caller is not a gym member or lacks OWNER/TRAINER gym role
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ */
+router.get("/:gymId/members",authMiddleware, validateGymId, gymMiddleware, roleMiddleware("OWNER","TRAINER"), gymController.getGymMembers)
+
+/**
+ * @openapi
  * /api/gym/{gymId}/plans:
  *   get:
  *     tags:
