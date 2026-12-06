@@ -15,3 +15,7 @@ exports.createPlan=async(gymId,{name,price,duration})=>{
         throw error;
     }
 }
+
+exports.getPlansByGymId=async(gymId)=>{
+   return await planRepository.findPlansByGymId(gymId)
+}

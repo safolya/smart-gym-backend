@@ -149,6 +149,56 @@ router.post("/:gymId/join",authMiddleware,validateGymId, validate(joinGymSchema)
 /**
  * @openapi
  * /api/gym/{gymId}/plans:
+ *   get:
+ *     tags:
+ *       - Gym
+ *     summary: List membership plans for a gym
+ *     description: Returns the plans for the specified gym, newest first. The authenticated user must have a membership in that gym. OWNER, TRAINER, and MEMBER gym roles may view plans.
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: gymId
+ *         required: true
+ *         description: ID of the gym
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         example: 550e8400-e29b-41d4-a716-446655440000
+ *     responses:
+ *       200:
+ *         description: Plans fetched successfully; data is an empty array when the gym has no plans
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [message, data]
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Plans fetched successfully
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/PlanResponse'
+ *       400:
+ *         description: Invalid gym ID
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       401:
+ *         description: Authentication required or JWT is invalid/expired
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       403:
+ *         description: User does not have a membership in this gym
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  *   post:
  *     tags:
  *       - Gym
@@ -216,6 +266,8 @@ router.post("/:gymId/join",authMiddleware,validateGymId, validate(joinGymSchema)
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  */
+router.get("/:gymId/plans",authMiddleware, validateGymId, gymMiddleware,roleMiddleware("OWNER","TRAINER","MEMBER"),planController.getPlans)
+
 router.post("/:gymId/plans",authMiddleware, validateGymId, gymMiddleware,roleMiddleware("OWNER"), validate(createPlanSchema),planController.createPlan)
 
 /**
